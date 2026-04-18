@@ -1,0 +1,254 @@
+-- BEYBLADE X-BATTLES - ULTRA ADVANTAGE (Infinite Spin + Optimized)
+-- Infinite Spin replaces Auto Recover - Very strong & stable
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "BeybladeUltraAdv"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+-- Main Frame
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0.75, 0, 0.68, 0)
+mainFrame.Position = UDim2.new(0.125, 0, 0.16, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 32)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 20)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0.11, 0)
+title.BackgroundTransparency = 1
+title.Text = "BEYBLADE X - ULTRA ADVANTAGE (Infinite Spin)"
+title.TextColor3 = Color3.fromRGB(255, 215, 0)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBold
+title.Parent = mainFrame
+
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.new(0.45, 0, 0.19, 0)
+grid.CellPadding = UDim2.new(0.05, 0, 0.05, 0)
+grid.Parent = mainFrame
+
+local currentBey = nil
+local spinConnection, sustainConnection, infiniteSpinConnection, aimbotConnection = nil, nil, nil, nil
+local boostActive = false
+local lastBeyCheck = 0
+local lastVisibilityCheck = 0
+
+local function getBey()
+    local now = tick()
+    if currentBey and currentBey.Parent and (now - lastBeyCheck < 0.4) then 
+        return currentBey 
+    end
+
+    local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("BasePart") and (obj.Name:lower():find("bey") or obj.Name:lower():find("blade")) then
+            if (obj.Position - root.Position).Magnitude < 70 then
+                currentBey = obj
+                lastBeyCheck = now
+                return obj
+            end
+        end
+    end
+    return nil
+end
+
+-- Light visibility fix (throttled)
+RunService.Heartbeat:Connect(function()
+    local now = tick()
+    if now - lastVisibilityCheck < 0.8 then return end
+    lastVisibilityCheck = now
+
+    local bey = getBey()
+    if bey then
+        for _, part in ipairs(bey:GetDescendants()) do
+            if part:IsA("BasePart") and part.Transparency > 0 then
+                part.Transparency = 0
+                part.LocalTransparencyModifier = 0
+            end
+        end
+    end
+end)
+
+-- Strong Spin (ON/OFF)
+local function toggleStrongSpin(enable)
+    if spinConnection then spinConnection:Disconnect() spinConnection = nil end
+    if not enable then print("🔄 Strong Spin OFF") return end
+
+    spinConnection = RunService.Heartbeat:Connect(function()
+        local bey = getBey()
+        if bey then
+            local spin = bey:FindFirstChild("BodyAngularVelocity") or Instance.new("BodyAngularVelocity")
+            spin.AngularVelocity = Vector3.new(0, 480, 0)
+            spin.MaxTorque = Vector3.new(0, math.huge, 0)
+            spin.Parent = bey
+        end
+    end)
+    print("🔄 Strong Spin ON")
+end
+
+-- Quick Boost (ON/OFF)
+local function toggleQuickBoost(enable)
+    boostActive = enable
+    print("⚡ Quick Boost " .. (enable and "ON" or "OFF"))
+end
+
+-- Stamina Sustain (ON/OFF)
+local function toggleStaminaSustain(enable)
+    if sustainConnection then sustainConnection:Disconnect() sustainConnection = nil end
+    if not enable then print("🛡️ Stamina Sustain OFF") return end
+
+    sustainConnection = RunService.Heartbeat:Connect(function()
+        local bey = getBey()
+        if bey then
+            local av = bey:FindFirstChild("AngularVelocity") or bey:FindFirstChild("BodyAngularVelocity")
+            if av and av.AngularVelocity and av.AngularVelocity.Magnitude < 280 then
+                av.AngularVelocity = av.AngularVelocity * 1.32
+            end
+        end
+    end)
+    print("🛡️ Stamina Sustain ON")
+end
+
+-- INFINITE SPIN (ON/OFF) - Forces extremely high spin constantly
+local function toggleInfiniteSpin(enable)
+    if infiniteSpinConnection then infiniteSpinConnection:Disconnect() infiniteSpinConnection = nil end
+    if not enable then 
+        print("♾️ Infinite Spin OFF") 
+        return 
+    end
+
+    infiniteSpinConnection = RunService.Heartbeat:Connect(function()
+        local bey = getBey()
+        if bey then
+            local spin = bey:FindFirstChild("BodyAngularVelocity") or Instance.new("BodyAngularVelocity")
+            spin.AngularVelocity = Vector3.new(0, 520, 0)   -- Very high constant spin
+            spin.MaxTorque = Vector3.new(0, math.huge, 0)
+            spin.Parent = bey
+        end
+    end)
+    print("♾️ Infinite Spin ON - Spin will not drop!")
+end
+
+-- Stabilized Aimbot
+local function toggleAimbot(enable)
+    if aimbotConnection then aimbotConnection:Disconnect() aimbotConnection = nil end
+    if not enable then print("🎯 Aimbot OFF") return end
+
+    aimbotConnection = RunService.Heartbeat:Connect(function()
+        local bey = getBey()
+        if not bey then return end
+
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+
+        local closestBey = nil
+        local closestDist = math.huge
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("BasePart") and (obj.Name:lower():find("bey") or obj.Name:lower():find("blade")) then
+                local dist = (obj.Position - root.Position).Magnitude
+                if dist < 80 and dist > 5 and dist < closestDist then
+                    closestDist = dist
+                    closestBey = obj
+                end
+            end
+        end
+
+        if closestBey then
+            local direction = (closestBey.Position - bey.Position).Unit
+            local targetCFrame = CFrame.lookAt(bey.Position, bey.Position + direction)
+
+            local align = bey:FindFirstChild("AlignOrientation") or Instance.new("AlignOrientation")
+            align.Attachment0 = bey:FindFirstChild("Attachment") or Instance.new("Attachment", bey)
+            align.MaxTorque = math.huge
+            align.Responsiveness = 60
+            align.RigidityEnabled = false
+            align.Parent = bey
+
+            bey.CFrame = bey.CFrame:Lerp(targetCFrame, 0.18)
+        end
+    end)
+    print("🎯 Aimbot ON")
+end
+
+-- Quick Boost loop
+RunService.Heartbeat:Connect(function()
+    if not boostActive then return end
+    local bey = getBey()
+    if bey then
+        local boost = Instance.new("BodyVelocity")
+        boost.MaxForce = Vector3.new(math.huge, 0, math.huge)
+        boost.Velocity = bey.CFrame.LookVector * 92
+        boost.Parent = bey
+        task.delay(0.35, function() if boost then boost:Destroy() end end)
+    end
+end)
+
+-- Buttons
+local features = {
+    {Text = "Strong Spin: OFF", Color = Color3.fromRGB(255, 140, 0), ToggleFunc = toggleStrongSpin},
+    {Text = "Quick Boost: OFF", Color = Color3.fromRGB(0, 180, 255), ToggleFunc = toggleQuickBoost},
+    {Text = "Stamina Sustain: OFF", Color = Color3.fromRGB(100, 255, 120), ToggleFunc = toggleStaminaSustain},
+    {Text = "Infinite Spin: OFF", Color = Color3.fromRGB(0, 255, 200), ToggleFunc = toggleInfiniteSpin},
+    {Text = "Aimbot: OFF", Color = Color3.fromRGB(255, 50, 50), ToggleFunc = toggleAimbot},
+}
+
+local toggleStates = {}
+
+for i, data in ipairs(features) do
+    local btn = Instance.new("TextButton")
+    btn.BackgroundColor3 = data.Color
+    btn.Text = data.Text
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.TextScaled = true
+    btn.Font = Enum.Font.GothamSemibold
+    btn.Parent = mainFrame
+
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 12)
+
+    toggleStates[i] = false
+
+    btn.MouseButton1Click:Connect(function()
+        toggleStates[i] = not toggleStates[i]
+        local state = toggleStates[i] and "ON" or "OFF"
+        btn.Text = data.Text:gsub("OFF", state):gsub("ON", state)
+
+        TweenService:Create(btn, TweenInfo.new(0.1), {Size = UDim2.new(0.9,0,0.9,0)}):Play()
+        task.delay(0.15, function()
+            TweenService:Create(btn, TweenInfo.new(0.15), {Size = UDim2.new(1,0,1,0)}):Play()
+        end)
+
+        data.ToggleFunc(toggleStates[i])
+    end)
+end
+
+-- Floating Toggle Button
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0.18, 0, 0.09, 0)
+toggleBtn.Position = UDim2.new(0.80, 0, 0.85, 0)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(255, 215, 0)
+toggleBtn.Text = "Ultra Adv"
+toggleBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+toggleBtn.TextScaled = true
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.Parent = screenGui
+
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 50)
+
+toggleBtn.MouseButton1Click:Connect(function()
+    mainFrame.Visible = not mainFrame.Visible
+end)
+
+print("✅ BEYBLADE X Ultra Advantage loaded with INFINITE SPIN!")
+mainFrame.Visible = true
